@@ -7,8 +7,12 @@ import android.location.Location
 import androidx.core.content.ContextCompat
 import com.example.dawntodusktile.presentation.tile.DawnDuskTileState
 import com.google.android.gms.location.FusedLocationProviderClient
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.time.Duration
@@ -17,12 +21,14 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.math.abs
 
 object SolarDataUtils {
     const val STALE_DISTANCE_METERS = 5000.0
     const val STALE_TIME_MILLIS = 4 * 60 * 60 * 1000L
+    const val PERIODIC_WORK_NAME = "DawnDuskPeriodicRefresh"
 
     fun calculateProgress(start: LocalDateTime, end: LocalDateTime, current: LocalDateTime): Float {
         val total = Duration.between(start, end).toMillis()
@@ -142,6 +148,22 @@ object SolarDataUtils {
         val workRequest = OneTimeWorkRequestBuilder<DawnDuskRefreshWorker>().build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             "DawnDuskRefresh", ExistingWorkPolicy.KEEP, workRequest,
+        )
+    }
+
+    fun schedulePeriodicRefresh(context: Context) {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val periodicWorkRequest = PeriodicWorkRequestBuilder<DawnDuskRefreshWorker>(
+            1, TimeUnit.HOURS
+        ).setConstraints(constraints).build()
+
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            PERIODIC_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            periodicWorkRequest
         )
     }
 

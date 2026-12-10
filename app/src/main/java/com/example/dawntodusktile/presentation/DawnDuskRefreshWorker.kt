@@ -46,11 +46,16 @@ class DawnDuskRefreshWorker(
     }
 
     private suspend fun fetchLocation(): Location? {
-        if (ContextCompat.checkSelfPermission(
-                applicationContext,
-                Manifest.permission.ACCESS_FINE_LOCATION
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
+        val hasFine = ContextCompat.checkSelfPermission(
+            applicationContext,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(
+            applicationContext,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!hasFine && !hasCoarse) {
             Log.e(TAG, "Location permission not granted")
             return null
         }
@@ -74,15 +79,15 @@ class DawnDuskRefreshWorker(
             return lastLocation
         }
 
-        // 2. If no fresh lastLocation, request a "High Accuracy" current location
-        // Note: High accuracy is more reliable on emulators and preferred for background workers
-        Log.d(TAG, "No fresh lastLocation, requesting high accuracy current location...")
-        return withTimeoutOrNull(25000.milliseconds) {
+        // 2. If no fresh lastLocation, request a current location
+        Log.d(TAG, "No fresh lastLocation, requesting current location...")
+        val priority = if (hasFine) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
+        val currentLocation = withTimeoutOrNull(25000.milliseconds) {
             suspendCancellableCoroutine { continuation ->
                 val cancellationTokenSource = CancellationTokenSource()
 
                 fusedLocationClient.getCurrentLocation(
-                    Priority.PRIORITY_HIGH_ACCURACY,
+                    priority,
                     cancellationTokenSource.token
                 ).addOnSuccessListener { location ->
                     Log.d(TAG, "Location fetched: $location")
@@ -96,6 +101,11 @@ class DawnDuskRefreshWorker(
                     cancellationTokenSource.cancel()
                 }
             }
+        }
+
+        // Fall back to lastLocation (even if older than 30 mins) if current location fetch timed out or returned null
+        return currentLocation ?: lastLocation.also {
+            if (it != null) Log.d(TAG, "Current location timed out, falling back to older lastLocation")
         }
     }
 

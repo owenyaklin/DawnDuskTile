@@ -37,6 +37,7 @@ class DawnDuskTileService : SuspendingTileService() {
     override fun onCreate() {
         super.onCreate()
         Log.d(TAG, "onCreate")
+        SolarDataUtils.schedulePeriodicRefresh(this)
         repo = DawnDuskRepo(this)
         renderer = DawnDuskTileRenderer(this)
         tileStateFlow = repo.getInitialValues().map { data ->

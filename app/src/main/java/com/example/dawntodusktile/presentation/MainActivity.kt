@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         setTheme(android.R.style.Theme_DeviceDefault)
+        SolarDataUtils.schedulePeriodicRefresh(this)
 
         setContent {
             val permissionLauncher = rememberLauncherForActivityResult(
